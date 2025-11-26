@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plushie Gen | 毛絨玩具生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            font-family: 'Varela Round', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+        }
+        
+        /* 動態背景漸層動畫 */
+        .animated-bg {
+            background: linear-gradient(-45deg, #ff9a9e, #fad0c4, #fad0c4, #a18cd1);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: -1;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* 毛玻璃效果卡片 */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        /* 輸入框聚焦光暈 */
+        .input-glow:focus-within {
+            box-shadow: 0 0 0 4px rgba(255, 143, 163, 0.3);
+            border-color: #ff8fa3;
+        }
+
+        /* 生成按鈕的流光效果 */
+        .btn-shine {
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-shine::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: 0.5s;
+        }
+        .btn-shine:hover::after {
+            left: 100%;
+            transition: 0.5s;
+        }
+
+        /* Loading 圓圈 */
+        .loader {
+            border-top-color: #ff8fa3;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center overflow-hidden relative">
+
+    <div class="animated-bg"></div>
+
+    <div class="container mx-auto px-4 relative z-10 flex flex-col items-center justify-center h-full">
+        
+        <div class="glass-card rounded-3xl p-8 w-full max-w-lg transition-all duration-500 transform hover:scale-[1.01]">
+            
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-pink-100 text-pink-500 rounded-full mb-4 shadow-sm">
+                    <i data-lucide="teddy-bear" class="w-8 h-8"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-800 tracking-tight">Plushie Gen</h1>
+                <p class="text-gray-500 mt-2 text-sm">輸入關鍵詞，將萬物變成毛絨絨玩具</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="relative input-glow rounded-xl transition-all duration-300">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-pink-400"></i>
+                    </div>
+                    <input type="text" id="promptInput" 
+                        class="w-full pl-12 pr-4 py-4 rounded-xl bg-white/60 border-2 border-white text-gray-700 placeholder-gray-400 focus:outline-none focus:bg-white transition-colors text-lg" 
+                        placeholder="例如：戴墨鏡的鳳梨、太空人柯基..." 
+                        autocomplete="off">
+                </div>
+
+                <button onclick="simulateGenerate()" id="generateBtn" 
+                    class="btn-shine w-full bg-gradient-to-r from-pink-500 to-rose-400 text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-pink-500/30 transform active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 group">
+                    <span>開始製作</span>
+                    <i data-lucide="wand-2" class="w-5 h-5 group-hover:rotate-12 transition-transform"></i>
+                </button>
+            </div>
+
+            <div id="resultArea" class="mt-8 hidden transition-all duration-500 opacity-0 translate-y-4">
+                <div class="bg-white/50 rounded-2xl p-2 border border-white shadow-inner">
+                    <div id="loadingState" class="flex flex-col items-center justify-center py-12">
+                        <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-10 w-10 mb-4"></div>
+                        <p class="text-gray-500 animate-pulse text-sm font-medium">AI 正在縫製毛絨玩具中...</p>
+                        <p class="text-xs text-gray-400 mt-1">正在選用最軟的材質</p>
+                    </div>
+
+                    <div id="imageResult" class="hidden relative group cursor-pointer">
+                        <img id="generatedImg" src="" alt="Generated Plushie" class="w-full h-auto rounded-xl shadow-md transform transition-transform duration-500 group-hover:scale-[1.02]">
+                        
+                        <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl flex items-center justify-center">
+                            <button class="bg-white text-gray-800 px-4 py-2 rounded-lg font-bold shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all duration-300 flex items-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i> 下載圖片
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <p class="mt-6 text-gray-500 text-xs opacity-60">Designed for Vibe Coding • AI Powered UI</p>
+    </div>
+
+    <script>
+        // 初始化圖示
+        lucide.createIcons();
+
+        function simulateGenerate() {
+            const input = document.getElementById('promptInput');
+            const btn = document.getElementById('generateBtn');
+            const resultArea = document.getElementById('resultArea');
+            const loadingState = document.getElementById('loadingState');
+            const imageResult = document.getElementById('imageResult');
+            const generatedImg = document.getElementById('generatedImg');
+
+            if (!input.value.trim()) {
+                input.focus();
+                // 簡單的搖晃動畫提示
+                input.parentElement.classList.add('animate-bounce');
+                setTimeout(() => input.parentElement.classList.remove('animate-bounce'), 500);
+                return;
+            }
+
+            // 1. UI 狀態切換：鎖定按鈕，顯示結果區
+            btn.disabled = true;
+            btn.innerHTML = '<span class="opacity-80">製作中...</span>';
+            btn.classList.add('cursor-not-allowed', 'opacity-70');
+            
+            resultArea.classList.remove('hidden');
+            // 讓 CSS transition 生效的小技巧
+            setTimeout(() => {
+                resultArea.classList.remove('opacity-0', 'translate-y-4');
+            }, 10);
+
+            loadingState.classList.remove('hidden');
+            imageResult.classList.add('hidden');
+
+            // 2. 模擬 API 延遲 (3秒)
+            setTimeout(() => {
+                // 3. 顯示結果 (這裡使用假圖，實際上你會在這裡接 API)
+                // 為了 Vibe 效果，我用 unsplash 找了一張隨機的可愛玩具圖
+                // 在真實串接時，把這行換成 API 回傳的 url
+                const mockImages = [
+                    "https://images.unsplash.com/photo-1559454403-b8fb87521bc5?q=80&w=800&auto=format&fit=crop",
+                    "https://images.unsplash.com/photo-1555445054-dab99645596b?q=80&w=800&auto=format&fit=crop",
+                    "https://images.unsplash.com/photo-1629813294336-d8f95c464b09?q=80&w=800&auto=format&fit=crop"
+                ];
+                const randomImg = mockImages[Math.floor(Math.random() * mockImages.length)];
+                
+                generatedImg.src = randomImg;
+
+                // 切換顯示
+                loadingState.classList.add('hidden');
+                imageResult.classList.remove('hidden');
+
+                // 恢復按鈕
+                btn.disabled = false;
+                btn.innerHTML = '<span>再做一個</span> <i data-lucide="refresh-cw" class="w-5 h-5"></i>';
+                btn.classList.remove('cursor-not-allowed', 'opacity-70');
+                
+                // 重新渲染新加入的 icon
+                lucide.createIcons();
+
+            }, 2500); // 2.5秒延遲模擬生成感
+        }
+        
+        // 讓 Enter 鍵也能觸發
+        document.getElementById('promptInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                simulateGenerate();
+            }
+        });
+    </script>
+</body>
+</html>
